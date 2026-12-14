@@ -2,3 +2,8 @@ name = "salon-booking"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = "dist"
+
+# Обычные (не секретные) настройки. Секреты добавляются в Cloudflare: Settings → Variables and secrets → Secret.
+[vars]
+PUBLIC_SITE_URL = "https://sidonia.pages.dev"
+SALON_NAME = "Sidonia"
