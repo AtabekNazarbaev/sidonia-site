@@ -150,13 +150,11 @@ admin.get("/schedule", async (c) => {
   const staffId = targetStaff(c, c.req.query("staff_id"));
   if (!staffId) return c.json({ error: "choose_staff" }, 400);
   const today = localDate(new Date());
-  const [week, overrides] = await Promise.all([
-    sql`select weekday, to_char(start_time,'HH24:MI') as start, to_char(end_time,'HH24:MI') as "end",
+  const week = await sql`select weekday, to_char(start_time,'HH24:MI') as start, to_char(end_time,'HH24:MI') as "end",
                to_char(break_start,'HH24:MI') as break_start, to_char(break_end,'HH24:MI') as break_end
-        from work_hours where staff_id = ${staffId} order by weekday`,
-    sql`select day::text, is_off, to_char(start_time,'HH24:MI') as start, to_char(end_time,'HH24:MI') as "end"
-        from day_overrides where staff_id = ${staffId} and day >= ${today} order by day`,
-  ]);
+        from work_hours where staff_id = ${staffId} order by weekday`;
+  const overrides = await sql`select day::text, is_off, to_char(start_time,'HH24:MI') as start, to_char(end_time,'HH24:MI') as "end"
+        from day_overrides where staff_id = ${staffId} and day >= ${today} order by day`;
   return c.json({ staff_id: staffId, week, overrides });
 });
 

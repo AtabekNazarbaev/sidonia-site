@@ -10,19 +10,18 @@ export const PENDING_MIN = 10;           // сколько держим врем
 export const SLOT_STEP_MIN = 30;         // шаг сетки окошек: 10:00, 10:30, 11:00 …
 
 export async function catalog(sql: Sql) {
-  const [categories, services, staff, offers] = await Promise.all([
-    sql`select id, name_ru, name_kaa from categories order by sort`,
-    sql`select s.id, s.category_id, s.name_ru, s.name_kaa, s.desc_ru, s.desc_kaa, s.duration_min,
+  // Запросы по очереди: пул Supabase (Transaction pooler) может зависнуть на параллельных запросах в одном соединении
+  const categories = await sql`select id, name_ru, name_kaa from categories order by sort`;
+  const services = await sql`select s.id, s.category_id, s.name_ru, s.name_kaa, s.desc_ru, s.desc_kaa, s.duration_min,
                min(ss.price)::int as price_from
         from services s join staff_services ss on ss.service_id = s.id
         join staff st on st.id = ss.staff_id and st.is_active
-        where s.is_active group by s.id order by s.category_id, s.sort`,
-    sql`select st.id, st.name, st.category_id, st.level, st.title_ru, st.title_kaa, st.photo_url
+        where s.is_active group by s.id order by s.category_id, s.sort`;
+  const staff = await sql`select st.id, st.name, st.category_id, st.level, st.title_ru, st.title_kaa, st.photo_url
         from staff st join categories c on c.id = st.category_id
-        where st.is_active and not st.is_owner order by c.sort, st.sort`,
-    sql`select ss.staff_id, ss.service_id, ss.price, coalesce(ss.duration_min, s.duration_min) as duration_min
-        from staff_services ss join services s on s.id = ss.service_id`,
-  ]);
+        where st.is_active and not st.is_owner order by c.sort, st.sort`;
+  const offers = await sql`select ss.staff_id, ss.service_id, ss.price, coalesce(ss.duration_min, s.duration_min) as duration_min
+        from staff_services ss join services s on s.id = ss.service_id`;
   return { categories, services, staff, offers };
 }
 
@@ -54,15 +53,13 @@ export async function availability(
   const rangeFrom = toInstant(dates[0], 0);
   const rangeTo = toInstant(addDays(dates.at(-1)!, 1), 0);
 
-  const [hours, overrides, appts] = await Promise.all([
-    sql`select weekday, start_time::text, end_time::text, break_start::text, break_end::text
-        from work_hours where staff_id = ${staffId}`,
-    sql`select day::text, is_off, start_time::text, end_time::text
-        from day_overrides where staff_id = ${staffId} and day between ${dates[0]} and ${dates.at(-1)!}`,
-    sql`select starts_at, ends_at from appointments
+  const hours = await sql`select weekday, start_time::text, end_time::text, break_start::text, break_end::text
+        from work_hours where staff_id = ${staffId}`;
+  const overrides = await sql`select day::text, is_off, start_time::text, end_time::text
+        from day_overrides where staff_id = ${staffId} and day between ${dates[0]} and ${dates.at(-1)!}`;
+  const appts = await sql`select starts_at, ends_at from appointments
         where staff_id = ${staffId} and starts_at < ${rangeTo} and ends_at > ${rangeFrom}
-          and (status = 'confirmed' or (status = 'pending' and pending_expires_at > now()))`,
-  ]);
+          and (status = 'confirmed' or (status = 'pending' and pending_expires_at > now()))`;
 
   const byWeekday = new Map(hours.map((h) => [h.weekday as number, h]));
   const byDay = new Map(overrides.map((o) => [o.day as string, o]));
