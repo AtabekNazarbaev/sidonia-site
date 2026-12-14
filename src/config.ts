@@ -7,7 +7,7 @@ export const SALON = {
   hours: { ru: "Каждый день 9:00–20:00", kaa: "Hár kúni 9:00–20:00" },
   mapUrl: "https://yandex.uz/maps/?text=" + encodeURIComponent("Нукус, улица Аллаяра Досназарова, 28"),
   instagram: "https://instagram.com/",
-  telegramBot: import.meta.env.VITE_TELEGRAM_BOT_USERNAME ?? "salon_bot",
+  telegramBot: import.meta.env.VITE_TELEGRAM_BOT_USERNAME ?? "sidonia_salon_bot",
   // Реквизиты для политики конфиденциальности
   legalName: "«Sidonia» MChJ (ООО)",
   legalAddress: "Республика Каракалпакстан, г. Нукус, ул. Аллаяра Досназарова, 28",
