@@ -4,14 +4,13 @@ import { api, ApiError, type Day } from "../api";
 import { useCatalog } from "../useCatalog";
 import { dayLabel, money, priceExact, priceFrom, useT, weekdayIdx, type Dict } from "../i18n";
 import { Avatar, Page, Tick } from "../components/Layout";
-import Medallion from "../components/Medallion";
 import { DEMO, TURNSTILE_SITE_KEY } from "../config";
 import { demoConfirm } from "../demo/mock";
 
 type Step = "service" | "master" | "time" | "confirm" | "waiting" | "done" | "expired";
 const ORDER: Step[] = ["service", "master", "time", "confirm"];
 
-interface Pending { token: string; telegram_url: string; expires_at: string }
+interface Pending { token: string; telegram_url: string; expires_at: string; summary?: { service: string; master: string; date: string; time: string } }
 
 const store = {
   get: (k: string) => { try { return sessionStorage.getItem(k) ?? localStorage.getItem(k); } catch { return null; } },
@@ -26,7 +25,7 @@ export default function Book() {
   const [step, setStep] = useState<Step>("service");
   const [category, setCategory] = useState(params.get("c") ?? "men");
   const [serviceId, setServiceId] = useState<number | null>(() => Number(params.get("s")) || null);
-  const [staffId, setStaffId] = useState<number | null>(null);
+  const [staffId, setStaffId] = useState<number | null>(() => Number(params.get("m")) || null);
   const [date, setDate] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const [name, setName] = useState(() => store.get("client_name") ?? "");
@@ -38,6 +37,7 @@ export default function Book() {
     return raw ? JSON.parse(raw) : null;
   });
   const topRef = useRef<HTMLDivElement>(null);
+  const [doneSummary, setDoneSummary] = useState<Pending["summary"] | null>(null);
 
   const nm = (o: { name_ru: string; name_kaa: string }) => (lang === "ru" ? o.name_ru : o.name_kaa);
   const service = data?.services.find((s) => s.id === serviceId);
@@ -126,7 +126,7 @@ export default function Book() {
             <div className="options" role="tabpanel">
               {data.services.filter((s) => s.category_id === category).map((s) => (
                 <button key={s.id} className="option" aria-pressed={serviceId === s.id}
-                  onClick={() => { setServiceId(s.id); if (staff && staff.category_id !== s.category_id) setStaffId(null); setDate(null); setTime(null); }}>
+                  onClick={() => { setServiceId(s.id); if (staffId && !data.offers.some((o) => o.staff_id === staffId && o.service_id === s.id)) setStaffId(null); setDate(null); setTime(null); }}>
                   <Tick />
                   <span className="option__main">
                     <span className="option__title">{nm(s)}</span>
@@ -178,15 +178,16 @@ export default function Book() {
 
         {step === "waiting" && pending && (
           <Waiting t={t} pending={pending}
-            onDone={() => { store.setSession("pending_booking", null); go("done"); }}
+            onDone={() => { setDoneSummary(pending.summary ?? null); store.setSession("pending_booking", null); go("done"); }}
             onExpired={() => { store.setSession("pending_booking", null); go("expired"); }} />
         )}
 
         {step === "done" && (
           <div className="state">
-            <div className="state__medal"><Medallion /></div>
+            <div className="done-mark" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" /><path d="M15 27l7 7 15-16" /></svg></div>
             <h1>{t.done}</h1>
-            {service && staff && date && time && <p><strong>{nm(service)}</strong>, {staff.name}<br />{dayLabel(t, lang, date)}, {time}</p>}
+            {service && staff && date && time ? <p><strong>{nm(service)}</strong>, {staff.name}<br />{dayLabel(t, lang, date)}, {time}</p>
+              : doneSummary ? <p><strong>{doneSummary.service}</strong>, {doneSummary.master}<br />{dayLabel(t, lang, doneSummary.date)}, {doneSummary.time}</p> : null}
             <p>{t.doneHint}</p>
             <button className="btn btn--ghost" onClick={() => restart(false)}>{t.bookAnother}</button>
             <Link to="/">{lang === "ru" ? "На главную" : "Bas betke"}</Link>
