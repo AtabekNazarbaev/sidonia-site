@@ -65,6 +65,16 @@ export function createApp() {
     });
   });
 
+  // Карточка мастера для страницы входа /master/<slug>
+  app.get("/staff/:slug", async (c) => {
+    const slug = c.req.param("slug").toLowerCase();
+    if (!/^[a-z0-9-]{2,40}$/.test(slug)) return c.json({ error: "not_found" }, 404);
+    const [st] = await c.get("sql")`
+      select name, title_ru, photo_url, is_owner, tg_chat_id is not null as linked
+      from staff where slug = ${slug} and is_active`;
+    return st ? c.json(st) : c.json({ error: "not_found" }, 404);
+  });
+
   app.get("/catalog", async (c) => c.json(await catalog(c.get("sql"))));
 
   app.get("/availability", async (c) => {

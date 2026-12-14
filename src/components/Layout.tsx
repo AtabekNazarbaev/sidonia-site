@@ -66,7 +66,6 @@ export function Footer() {
         <span className="foot__mark">{SALON.name}</span>
         <span>{SALON.address[lang]}</span>
         <Link to="/privacy">{t.privacy}</Link>
-        <Link to="/admin">{t.forStaff}</Link>
       </div>
     </footer>
   );

@@ -35,6 +35,7 @@ create table staff (
   title_kaa   text not null default '',
   photo_url   text,
   phone       text not null unique,                    -- формат +998XXXXXXXXX
+  slug        text unique check (slug is null or slug ~ '^[a-z0-9-]{2,40}$'),  -- личная ссылка: /master/<slug>
   is_owner    boolean not null default false,
   is_active   boolean not null default true,
   sort        int not null default 0,

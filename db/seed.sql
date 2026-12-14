@@ -47,16 +47,16 @@ insert into services (id, category_id, name_ru, name_kaa, desc_ru, desc_kaa, dur
        '',                                                     '',                                                  90, 130000, 5);
 select setval('services_id_seq', 17);
 
-insert into staff (id, name, category_id, level, title_ru, title_kaa, phone, is_owner, sort) values
-  (1, 'Азамат',   'men',   'top',    'Топ-барбер',            'Top-barber',             '+998900000001', false, 1),
-  (2, 'Бахтияр',  'men',   'master', 'Барбер',                'Barber',                 '+998900000002', false, 2),
-  (3, 'Ерлан',    'men',   'master', 'Барбер',                'Barber',                 '+998900000003', false, 3),
-  (4, 'Гулнара',  'women', 'top',    'Топ-стилист',           'Top-stilist',            '+998900000004', false, 1),
-  (5, 'Айгерим',  'women', 'master', 'Стилист',               'Stilist',                '+998900000005', false, 2),
-  (6, 'Дилноза',  'women', 'master', 'Стилист-колорист',      'Stilist-kolorist',       '+998900000006', false, 3),
-  (7, 'Мадина',   'nails', 'top',    'Топ-мастер маникюра',   'Top-manikyur sheberi',   '+998900000007', false, 1),
-  (8, 'Зарина',   'nails', 'master', 'Мастер маникюра',       'Manikyur sheberi',       '+998900000008', false, 2),
-  (9, 'Владелец', null,    'master', 'Владелец салона',       'Salon iyesi',            '+998900000009', true,  0);
+insert into staff (id, name, category_id, level, title_ru, title_kaa, phone, is_owner, sort, slug) values
+  (1, 'Азамат',   'men',   'top',    'Топ-барбер',            'Top-barber',             '+998900000001', false, 1, 'azamat'),
+  (2, 'Бахтияр',  'men',   'master', 'Барбер',                'Barber',                 '+998900000002', false, 2, 'bakhtiyar'),
+  (3, 'Ерлан',    'men',   'master', 'Барбер',                'Barber',                 '+998900000003', false, 3, 'erlan'),
+  (4, 'Гулнара',  'women', 'top',    'Топ-стилист',           'Top-stilist',            '+998900000004', false, 1, 'gulnara'),
+  (5, 'Айгерим',  'women', 'master', 'Стилист',               'Stilist',                '+998900000005', false, 2, 'aygerim'),
+  (6, 'Дилноза',  'women', 'master', 'Стилист-колорист',      'Stilist-kolorist',       '+998900000006', false, 3, 'dilnoza'),
+  (7, 'Мадина',   'nails', 'top',    'Топ-мастер маникюра',   'Top-manikyur sheberi',   '+998900000007', false, 1, 'madina'),
+  (8, 'Зарина',   'nails', 'master', 'Мастер маникюра',       'Manikyur sheberi',       '+998900000008', false, 2, 'zarina'),
+  (9, 'Владелец', null,    'master', 'Владелец салона',       'Salon iyesi',            '+998900000009', true,  0, 'owner');
 select setval('staff_id_seq', 9);
 
 -- Каждый мастер делает все услуги своей категории.

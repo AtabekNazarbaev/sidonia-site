@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, MemoryRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, MemoryRouter, Navigate, Route, Routes } from "react-router-dom";
 import { LangProvider } from "./i18n";
 import Home from "./pages/Home";
 import Book from "./pages/Book";
@@ -19,7 +19,9 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/" element={<Home />} />
           <Route path="/book" element={<Book />} />
           <Route path="/privacy" element={<Privacy />} />
-          <Route path="/admin" element={<Admin />} />
+          <Route path="/master" element={<Admin />} />
+          <Route path="/master/:slug" element={<Admin />} />
+          <Route path="/admin" element={<Navigate to="/master" replace />} />
           <Route path="*" element={<Home />} />
         </Routes>
       </Router>

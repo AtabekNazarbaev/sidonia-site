@@ -14,12 +14,24 @@ export const admin = new Hono<C>();
 
 // ---------- вход ----------
 
+/** Мастер по личной ссылке (slug) или по номеру телефона */
+async function findStaff(sql: any, body: { slug?: string; phone?: string }) {
+  const slug = String(body.slug ?? "").toLowerCase();
+  if (/^[a-z0-9-]{2,40}$/.test(slug)) {
+    const [st] = await sql`select id, tg_chat_id, is_owner from staff where slug = ${slug} and is_active`;
+    return st ?? null;
+  }
+  const phone = normalizePhone(body.phone ?? "");
+  if (!phone) return undefined;   // ни ссылки, ни нормального номера
+  const [st] = await sql`select id, tg_chat_id, is_owner from staff where phone = ${phone} and is_active`;
+  return st ?? null;
+}
+
 admin.post("/login/request", async (c) => {
   const sql = c.get("sql");
-  const { phone: raw } = await c.req.json<{ phone?: string }>().catch(() => ({ phone: "" }));
-  const phone = normalizePhone(raw ?? "");
-  if (!phone) return c.json({ error: "bad_phone" }, 400);
-  const [st] = await sql`select id, tg_chat_id from staff where phone = ${phone} and is_active`;
+  const body = await c.req.json<{ phone?: string; slug?: string }>().catch(() => ({}));
+  const st = await findStaff(sql, body);
+  if (st === undefined) return c.json({ error: "bad_phone" }, 400);
   if (!st) return c.json({ error: "not_found" }, 404);
   if (!st.tg_chat_id) return c.json({ error: "not_linked", bot: c.env.TELEGRAM_BOT_USERNAME }, 409);
 
@@ -38,15 +50,15 @@ admin.post("/login/request", async (c) => {
 
 admin.post("/login/verify", async (c) => {
   const sql = c.get("sql");
-  const body = await c.req.json<{ phone?: string; code?: string }>().catch(() => ({} as { phone?: string; code?: string }));
-  const phone = normalizePhone(body.phone ?? "");
+  const body = await c.req.json<{ phone?: string; slug?: string; code?: string }>().catch(() => ({} as { phone?: string; slug?: string; code?: string }));
   const code = String(body.code ?? "").replace(/\D/g, "");
-  if (!phone || code.length !== 6) return c.json({ error: "bad_code" }, 400);
+  const st = await findStaff(sql, body);
+  if (!st || code.length !== 6) return c.json({ error: "bad_code" }, 400);
 
   const [row] = await sql`
-    update staff_login_codes l set attempts = attempts + 1
-    from staff s where s.id = l.staff_id and s.phone = ${phone} and s.is_active
-    returning l.staff_id, l.code_hash, l.expires_at, l.attempts, s.is_owner`;
+    update staff_login_codes set attempts = attempts + 1
+    where staff_id = ${st.id}
+    returning staff_id, code_hash, expires_at, attempts`;
   if (!row || (row.expires_at as Date) < new Date() || row.attempts > 5) return c.json({ error: "bad_code" }, 400);
   const hash = await sha256(code + "|" + c.env.SESSION_SECRET);
   if (!safeEqual(hash, row.code_hash)) return c.json({ error: "bad_code" }, 400);
@@ -91,7 +103,7 @@ function targetStaff(c: { get: (k: "staff") => AppVars["staff"] }, requested: un
 admin.get("/me", async (c) => {
   const sql = c.get("sql");
   const me = c.get("staff")!;
-  const [st] = await sql`select id, name, title_ru, is_owner, category_id from staff where id = ${me.id}`;
+  const [st] = await sql`select id, name, title_ru, is_owner, category_id, slug from staff where id = ${me.id}`;
   const staff = me.isOwner
     ? await sql`select id, name, title_ru from staff where is_active and not is_owner order by category_id, sort`
     : [];

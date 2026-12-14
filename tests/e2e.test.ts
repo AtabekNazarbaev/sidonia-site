@@ -191,6 +191,21 @@ d("сквозной сценарий записи", () => {
     expect(me.me.name).toBe("Азамат");
   });
 
+  it("вход по личной ссылке /master/<slug>: карточка мастера и код без номера телефона", async () => {
+    const card = await (await call("/staff/azamat")).json() as any;
+    expect(card).toMatchObject({ name: "Азамат", linked: true });
+    expect((await call("/staff/nobody")).status).toBe(404);
+    const notLinked = await (await call("/staff/gulnara")).json() as any;
+    expect(notLinked.linked).toBe(false);
+    await admin`delete from staff_login_codes`;
+    expect((await call("/admin/login/request", { method: "POST", json: { slug: "azamat" } })).status).toBe(200);
+    const code = lastTo(501)!.body.text.match(/(\d{6})/)![1];
+    expect((await call("/admin/login/verify", { method: "POST", json: { slug: "bakhtiyar", code } })).status).toBe(400);
+    const ok = await call("/admin/login/verify", { method: "POST", json: { slug: "azamat", code } });
+    expect(ok.status).toBe(200);
+    cookie = ok.headers.get("set-cookie")!.split(";")[0];
+  });
+
   it("мастер видит свои записи с телефоном клиента и не видит чужие", async () => {
     const r = await (await call(`/admin/appointments?from=${date}&days=1&staff_id=7`, { headers: { cookie } })).json() as any;
     expect(r.appointments.every((a: any) => a.staff_id === 1)).toBe(true);   // параметр staff_id мастеру не помогает

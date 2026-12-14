@@ -113,14 +113,21 @@ export async function mockRequest(method: string, path: string, body: any): Prom
     return { status: a!.status === "pending" && a!.expires < Date.now() ? "expired" : a!.status };
   }
 
+  if (method === "GET" && p.startsWith("/staff/")) {
+    const st = db.staff.find((s) => s.slug === p.split("/")[2]);
+    if (!st) fail("not_found", 404);
+    return { name: st!.name, title_ru: st!.title_ru, photo_url: st!.photo_url, is_owner: st!.is_owner, linked: true };
+  }
+
   // ---- панель мастера ----
+  const byBody = (b: any) => db.staff.find((s) => (b.slug ? s.slug === b.slug : s.phone.replace(/\D/g, "") === String(b.phone).replace(/\D/g, "").replace(/^(?=\d{9}$)/, "998")));
   if (p === "/admin/login/request") {
-    const st = db.staff.find((s) => s.phone.replace(/\D/g, "") === String(body.phone).replace(/\D/g, "").replace(/^(?=\d{9}$)/, "998"));
+    const st = byBody(body);
     if (!st) fail("not_found", 404);
     return { ok: true, demo_code: "123456" };
   }
   if (p === "/admin/login/verify") {
-    const st = db.staff.find((s) => s.phone.replace(/\D/g, "") === String(body.phone).replace(/\D/g, "").replace(/^(?=\d{9}$)/, "998"));
+    const st = byBody(body);
     if (!st || body.code !== "123456") fail("bad_code");
     db.session = st!.id; return { ok: true };
   }

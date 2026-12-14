@@ -1,5 +1,6 @@
 // Панель мастера (на русском). Вход по коду, который присылает Telegram-бот салона.
 import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { Page } from "../components/Layout";
 import { DEMO, SALON } from "../config";
@@ -8,6 +9,7 @@ import { money } from "../i18n";
 interface Me { me: { id: number; name: string; title_ru: string; is_owner: boolean }; staff: { id: number; name: string; title_ru: string }[] }
 
 export default function Admin() {
+  const { slug } = useParams();
   const [me, setMe] = useState<Me | null>(null);
   const [checked, setChecked] = useState(false);
   const load = () => api.get<Me>("/admin/me").then(setMe).catch(() => setMe(null)).finally(() => setChecked(true));
@@ -16,9 +18,83 @@ export default function Admin() {
   return (
     <Page>
       <div className="admin">
-        {!checked ? <p className="empty">Загрузка…</p> : me ? <Dashboard me={me} onLogout={() => { api.post("/admin/logout", {}).finally(() => setMe(null)); }} /> : <Login onDone={load} />}
+        {!checked ? <p className="empty">Загрузка…</p> : me ? <Dashboard me={me} onLogout={() => { api.post("/admin/logout", {}).finally(() => setMe(null)); }} /> : slug ? <SlugLogin slug={slug} onDone={load} /> : <Login onDone={load} />}
       </div>
     </Page>
+  );
+}
+
+interface StaffCard { name: string; title_ru: string; photo_url: string | null; linked: boolean }
+
+/** Вход по личной ссылке /master/<slug>: номер не нужен, только код из Telegram */
+function SlugLogin({ slug, onDone }: { slug: string; onDone: () => void }) {
+  const [card, setCard] = useState<StaffCard | null | undefined>(undefined);
+  const [code, setCode] = useState("");
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.get<StaffCard>(`/staff/${encodeURIComponent(slug)}`).then(setCard).catch(() => setCard(null)); }, [slug]);
+
+  async function request() {
+    setError(""); setBusy(true);
+    try { await api.post("/admin/login/request", { slug }); setSent(true); }
+    catch (err) {
+      const c = err instanceof ApiError ? err.code : "";
+      setError(c === "too_often" ? "Код уже отправлен. Новый можно запросить через минуту." :
+        c === "not_linked" ? "Telegram ещё не подключён: сделайте шаги ниже." : "Не удалось отправить код. Попробуйте ещё раз.");
+      if (c === "not_linked" && card) setCard({ ...card, linked: false });
+    } finally { setBusy(false); }
+  }
+  async function verify(e: React.FormEvent) {
+    e.preventDefault(); setError(""); setBusy(true);
+    try { await api.post("/admin/login/verify", { slug, code }); onDone(); }
+    catch { setError("Неверный или устаревший код. Запросите новый."); }
+    finally { setBusy(false); }
+  }
+
+  if (card === undefined) return <p className="empty">Загрузка…</p>;
+  if (card === null) return (
+    <div className="login">
+      <h1>Ссылка не найдена</h1>
+      <p className="hint">Проверьте адрес или попросите у владельца салона свою личную ссылку.</p>
+    </div>
+  );
+  return (
+    <div className="login">
+      <div className="login__who">
+        <div className="avatar avatar--lg" aria-hidden="true">{card.photo_url ? <img src={card.photo_url} alt="" /> : card.name.slice(0, 1)}</div>
+        <div><h1>{card.name}</h1><p className="hint" style={{ marginTop: 4 }}>{card.title_ru}</p></div>
+      </div>
+      {!card.linked ? (
+        <div className="login__steps">
+          <p><b>Один раз подключите Telegram</b>, чтобы получать коды входа:</p>
+          <ol>
+            <li>Откройте бота <a href={`https://t.me/${SALON.telegramBot}`} target="_blank" rel="noreferrer">@{SALON.telegramBot}</a> и нажмите «Старт».</li>
+            <li>Нажмите «Поделиться номером». Номер должен совпадать с тем, что записан у владельца салона.</li>
+            <li>Бот ответит «Готово». Вернитесь на эту страницу и обновите её.</li>
+          </ol>
+          <button className="btn btn--ghost btn--block" onClick={() => location.reload()}>Я подключил, обновить</button>
+        </div>
+      ) : !sent ? (
+        <>
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="btn btn--primary btn--block" disabled={busy} onClick={request}>Получить код в Telegram</button>
+          <p className="hint">Код придёт от бота @{SALON.telegramBot} и действует 5 минут.</p>
+        </>
+      ) : (
+        <form onSubmit={verify}>
+          <div className="field">
+            <label htmlFor="code">Код из Telegram</label>
+            <input id="code" className="input code-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
+              value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} autoFocus />
+          </div>
+          {DEMO && <p className="hint">Демо: код 123456.</p>}
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="btn btn--primary btn--block" disabled={busy || code.length !== 6}>Войти</button>
+          <p className="hint"><button type="button" className="linkbtn" onClick={() => { setSent(false); setCode(""); }}>Отправить код ещё раз</button></p>
+        </form>
+      )}
+    </div>
   );
 }
 
