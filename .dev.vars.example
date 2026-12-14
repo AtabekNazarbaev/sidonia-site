@@ -1,0 +1,9 @@
+# Скопируйте в .dev.vars для `wrangler pages dev`. Не загружайте .dev.vars в GitHub.
+DATABASE_URL=postgres://postgres.xxxx:PASSWORD@aws-0-eu-central-1.pooler.supabase.com:6543/postgres
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_BOT_USERNAME=
+TELEGRAM_WEBHOOK_SECRET=
+SESSION_SECRET=
+CRON_SECRET=
+PUBLIC_SITE_URL=http://localhost:8788
+SALON_NAME=Sidonia
