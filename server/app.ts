@@ -49,6 +49,22 @@ export function createApp() {
     return c.json({ error: "server_error" }, 500);
   });
 
+  // Проверка настройки: показывает только «есть / нет», сами ключи не раскрывает
+  app.get("/health", async (c) => {
+    let db = "ok";
+    try { await c.get("sql")`select 1`; } catch (e: any) { db = "error: " + String(e?.code ?? e?.message ?? e).slice(0, 80); }
+    const has = (v?: string) => !!v && v.length > 0;
+    return c.json({
+      db,
+      TELEGRAM_BOT_TOKEN: has(c.env.TELEGRAM_BOT_TOKEN),
+      TELEGRAM_BOT_USERNAME: c.env.TELEGRAM_BOT_USERNAME ?? null,
+      TELEGRAM_WEBHOOK_SECRET: has(c.env.TELEGRAM_WEBHOOK_SECRET),
+      SESSION_SECRET: has(c.env.SESSION_SECRET),
+      CRON_SECRET: has(c.env.CRON_SECRET),
+      PUBLIC_SITE_URL: c.env.PUBLIC_SITE_URL ?? null,
+    });
+  });
+
   app.get("/catalog", async (c) => c.json(await catalog(c.get("sql"))));
 
   app.get("/availability", async (c) => {
